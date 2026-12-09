@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Tequila Island Restaurante • Menú Digital & Pedidos QR</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{sans:['Inter','sans-serif'],display:['Montserrat','sans-serif']},colors:{stone:{950:'#0c0a09',900:'#141210',850:'#1c1917',800:'#292524'}}}}}</script>
+<style>
+body{background:#0c0a09;color:#fafaf9;font-family:'Inter',sans-serif;-webkit-tap-highlight-color:transparent}
+.ng{box-shadow:0 0 24px rgba(245,158,11,.28),inset 0 0 12px rgba(234,88,12,.2)}.nt{text-shadow:0 0 14px rgba(245,158,11,.55)}
+.ns::-webkit-scrollbar{display:none}.ns{-ms-overflow-style:none;scrollbar-width:none}
+.i{width:100%;background:#0c0a09;border:1px solid #44403c;border-radius:.75rem;padding:.5rem .75rem;font-size:.82rem;color:#fff;outline:none}.i:focus{border-color:#f59e0b}
+.c{background:#141210;border:1px solid #292524;border-radius:1rem;padding:1rem}
+.b{background:linear-gradient(to right,#f59e0b,#ea580c);color:#0c0a09;font-family:'Montserrat',sans-serif;font-weight:800;border-radius:.75rem;cursor:pointer}
+.bs{background:#292524;color:#d6d3d1;font-weight:700;border-radius:.75rem;cursor:pointer}
+.m{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:1rem}.m.open{display:flex}
+@keyframes kfFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes kfPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.16);opacity:.8}}
+@keyframes kfSpin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+@keyframes kfSwing{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+@keyframes kfFly{0%{transform:translate(0,14px) scale(.6);opacity:0}20%{opacity:1}50%{transform:translate(var(--dx,42px),-24px) scale(1.05);opacity:1}100%{transform:translate(calc(var(--dx,42px)*2),-54px) scale(.7);opacity:0}}
+@keyframes kfRain{0%{transform:translateY(-36px) rotate(0deg);opacity:0}20%{opacity:1}85%{opacity:1}100%{transform:translateY(72px) rotate(24deg);opacity:0}}
+.fx-float{animation:kfFloat var(--spd,2.6s) ease-in-out infinite}.fx-pulse{animation:kfPulse var(--spd,2s) ease-in-out infinite}
+.fx-spin{animation:kfSpin var(--spd,5s) linear infinite}.fx-swing{animation:kfSwing var(--spd,2.2s) ease-in-out infinite}
+.fx-fly{animation:kfFly var(--spd,2s) ease-out forwards}.fx-rain{animation:kfRain var(--spd,2.4s) linear infinite}
+@media print{body *{visibility:hidden}#printable-qr-area,#printable-qr-area *{visibility:visible}#printable-qr-area{position:absolute;left:0;top:0;width:100%;background:#fff!important;padding:12px}#printable-qr-area>div{background:#fff!important;border:2px solid #000!important;break-inside:avoid}#printable-qr-area p,#printable-qr-area span{color:#000!important}.np{display:none!important}}
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+<div id="toast-box" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-80 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+<div id="view-client" class="flex-1 flex flex-col pb-28">
+<header class="bg-gradient-to-b from-stone-900 via-stone-950 to-stone-950 border-b border-amber-500/20 pt-4 pb-5 px-4 overflow-hidden">
+<div class="max-w-3xl mx-auto flex flex-col items-center text-center">
+<div class="w-full flex items-center justify-between gap-2 mb-4">
+<button type="button" onclick="openTableModal()" class="flex items-center gap-2 bg-stone-900 border border-amber-500/40 px-3.5 py-2 rounded-full">
+<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+<span id="ui-tbadge" class="font-display font-extrabold text-xs sm:text-sm text-amber-400 uppercase">Mesa #1</span>
+<span id="ui-tlock" class="text-xs">🔒</span>
+</button>
+<button type="button" id="btn-live" onclick="openLive()" class="hidden items-center gap-2 b text-xs px-3.5 py-2 rounded-full shadow-lg"><span class="w-2 h-2 rounded-full bg-stone-950 animate-ping"></span><span>Ver Estado de Orden</span></button>
+</div>
+<div class="relative flex items-center justify-center mt-2 mb-3 select-none">
+<div id="ui-logo" class="relative z-10 w-28 h-28 sm:w-32 sm:h-32 rounded-full p-1 bg-gradient-to-tr from-orange-600 via-amber-400 to-yellow-200 ng overflow-hidden flex items-center justify-center"></div>
+<div id="fx-stage" class="absolute inset-0 pointer-events-none z-20 overflow-visible flex items-center justify-center"></div>
+</div>
+<h1 id="ui-name" class="font-display font-black text-xl sm:text-2xl text-white uppercase tracking-wider"></h1>
+<p id="ui-tag" class="text-xs sm:text-sm font-semibold text-amber-300 nt max-w-md mt-1.5 px-2"></p>
+<div class="w-full max-w-md mt-4"><input type="text" id="inp-search" oninput="renderMenu()" placeholder="Buscar tapado, langosta, camarones, sodas..." class="i"></div>
+</div>
+</header>
+<nav class="sticky top-0 z-30 bg-stone-950/95 backdrop-blur border-b border-stone-800 py-3 px-4"><div id="ui-tabs" class="max-w-3xl mx-auto flex gap-2 overflow-x-auto ns"></div></nav>
+<div id="ui-acard" class="hidden max-w-3xl w-full mx-auto px-4 mt-4"><div onclick="openLive()" class="cursor-pointer c border-amber-500/50 flex items-center justify-between gap-3"><div><div class="flex items-center gap-2"><span id="bn-step" class="text-xs font-extrabold uppercase text-amber-400"></span><span id="bn-pay" class="text-[10px] font-bold px-2 py-0.5 rounded-full"></span></div><p class="text-xs text-stone-300 mt-0.5">Toca aquí para ver el estado en vivo y tu cuenta</p></div><span class="text-amber-400 font-bold text-lg">›</span></div></div>
+<section id="ui-promos-wrap" class="hidden max-w-3xl w-full mx-auto px-4 pt-5"><h2 class="font-display font-black text-xs uppercase text-amber-400 mb-2">🔥 Promociones del Día</h2><div id="ui-promos" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div></section>
+<main id="ui-menu" class="max-w-3xl w-full mx-auto px-4 pt-5 space-y-8 flex-1"></main>
+<footer class="max-w-3xl w-full mx-auto px-4 mt-10 pt-6 border-t border-stone-800 text-center space-y-3 text-xs text-stone-400">
+<p class="font-semibold text-stone-300">6ª Avenida, Zona 14, Barrio El Rastro, Puerto Barrios, Izabal</p><p id="ft-tag" class="text-amber-400/90 italic"></p>
+<div class="flex justify-center gap-2"><a href="https://www.facebook.com/share/1EwR263iSQ/" target="_blank" class="bs px-3 py-1.5">Facebook</a><a href="https://www.instagram.com/myketequila" target="_blank" class="bs px-3 py-1.5">Instagram</a><a href="https://www.tiktok.com/@myketequila" target="_blank" class="bs px-3 py-1.5">TikTok</a></div>
+<div><button type="button" onclick="mod('modal-apin',1);el('inp-apin').value=''" class="bs px-3.5 py-2 text-stone-400 hover:text-amber-400">🔒 Admin / Caja</button></div>
+</footer>
+</div>
+
+<div id="ui-fcart" class="fixed bottom-4 left-0 right-0 z-40 px-4 hidden"><div class="max-w-3xl mx-auto"><button type="button" onclick="openCart()" class="w-full b p-4 shadow-2xl flex items-center justify-between"><div class="flex items-center gap-3"><span id="fc-cnt" class="bg-stone-950 text-amber-400 w-8 h-8 rounded-xl flex items-center justify-center font-black">0</span><div class="text-left"><p class="text-[11px] uppercase opacity-85">Tu Orden • <span id="fc-mesa">Mesa #1</span></p><p class="text-sm font-black">Ver Selección / Pedir</p></div></div><span id="fc-tot" class="text-lg font-black">Q. 0.00</span></button></div></div>
+
+<!-- MODALES -->
+<div id="modal-opt" class="m"><div class="c border-amber-500/30 w-full max-w-md space-y-3"><div class="flex items-start justify-between gap-2 border-b border-stone-800 pb-3"><div class="flex gap-3"><img id="opt-img" class="hidden w-16 h-16 rounded-xl object-cover border border-stone-700"><div><span id="opt-cat" class="text-[11px] font-bold uppercase text-amber-400"></span><h3 id="opt-name" class="font-display font-extrabold text-lg"></h3><p id="opt-desc" class="text-xs text-stone-400"></p></div></div><button type="button" onclick="mod('modal-opt',0)" class="bs w-8 h-8 rounded-full">✕</button></div><div class="space-y-3 max-h-[55vh] overflow-y-auto"><div id="opt-var-w" class="hidden space-y-1.5"><label class="text-xs font-bold uppercase text-amber-400">Elige opción / sabor:</label><div id="opt-var-g" class="grid gap-2"></div></div><div id="opt-side-w" class="hidden space-y-1.5"><label class="text-xs font-bold uppercase text-amber-400">Acompañamiento:</label><div id="opt-side-g" class="grid grid-cols-2 gap-2"></div></div><input type="text" id="opt-note" placeholder="Nota especial (Opcional)..." class="i"></div><div class="pt-2 border-t border-stone-800 flex items-center gap-3"><div class="flex items-center bg-stone-950 border border-stone-700 rounded-xl px-2 py-1"><button type="button" onclick="adjOpt(-1)" class="w-8 h-8 text-amber-400 font-bold">-</button><span id="opt-qty" class="w-7 text-center font-bold">1</span><button type="button" onclick="adjOpt(1)" class="w-8 h-8 text-amber-400 font-bold">+</button></div><button type="button" onclick="addOpt()" class="flex-1 b py-3 px-4 text-sm">Agregar • <span id="opt-tot">Q. 0.00</span></button></div></div></div>
+
+<div id="modal-cart" class="m"><div class="c border-amber-500/30 w-full max-w-lg flex flex-col max-h-[90vh] space-y-3"><div class="flex items-center justify-between border-b border-stone-800 pb-3"><h3 class="font-display font-extrabold text-lg">Tu Selección <span id="cm-mesa" class="text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full ml-1"></span></h3><button type="button" onclick="mod('modal-cart',0)" class="bs w-8 h-8 rounded-full">✕</button></div><div class="grid grid-cols-2 gap-2 bg-stone-950 p-1 rounded-xl border border-stone-800"><button type="button" id="bmk" onclick="swMode('kitchen')" class="py-2 text-xs b">Directo a Cocina</button><button type="button" id="bmw" onclick="swMode('waitress')" class="py-2 text-xs bs bg-transparent">Lista para Mesera</button></div><div id="cart-box" class="space-y-2.5 overflow-y-auto flex-1"></div><div id="pmk" class="space-y-2.5 pt-2 border-t border-stone-800"><input type="text" id="cart-note" placeholder="Indicaciones generales (Opcional)..." class="i"><div class="flex justify-between font-bold text-sm"><span>Total orden:</span><span id="ct-k" class="font-display font-black text-lg text-amber-400"></span></div><button type="button" onclick="sendOrder()" class="w-full b py-3 text-sm">ENVIAR PEDIDO A COCINA Y CAJA</button></div><div id="pmw" class="hidden space-y-2.5 pt-2 border-t border-stone-800 text-center"><p id="ct-w" class="font-display font-black text-xl text-amber-400"></p><p class="text-xs text-stone-400">Muestra esta lista cuando tu mesera llegue a tu mesa.</p><button type="button" onclick="clearCart()" class="w-full bs py-2.5 text-xs">Vaciar Lista</button></div></div></div>
+
+<div id="modal-live" class="m"><div class="c border-amber-500/40 w-full max-w-lg flex flex-col max-h-[90vh] space-y-3"><div class="flex items-center justify-between border-b border-stone-800 pb-3"><div><h3 id="lv-mesa" class="font-display font-black text-xl"></h3><p id="lv-id" class="text-[10px] font-mono text-stone-400"></p></div><button type="button" onclick="mod('modal-live',0)" class="bs w-8 h-8 rounded-full">✕</button></div><div class="overflow-y-auto space-y-3 flex-1"><div id="lv-pay" class="rounded-xl p-3 border text-center"></div><div class="grid grid-cols-3 gap-2 text-center text-xs font-extrabold"><div id="st-recibido" class="p-2 rounded-xl border border-stone-800">1. Recibido</div><div id="st-cocina" class="p-2 rounded-xl border border-stone-800">2. En Cocina</div><div id="st-entregado" class="p-2 rounded-xl border border-stone-800">3. Entregado</div></div><div id="lv-items" class="bg-stone-950 border border-stone-800 rounded-xl p-3 space-y-2 text-sm"></div><div class="flex justify-between bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 font-bold"><span>Total Cuenta:</span><span id="lv-tot" class="font-display font-black text-xl text-amber-400"></span></div></div><button type="button" onclick="mod('modal-live',0)" class="w-full b py-3 text-sm">+ Seguir Pidiendo / Volver</button></div></div>
+
+<div id="modal-table" class="m"><div class="c border-amber-500/30 w-full max-w-sm text-center space-y-4"><div id="tl-pin" class="space-y-3"><div class="text-2xl">🔒</div><h3 class="font-display font-black text-lg">Mesa Fija para Clientes</h3><p class="text-xs text-stone-400">Estás en <strong id="tl-lbl" class="text-amber-400"></strong>. Solo meseras autorizadas pueden cambiar de mesa.</p><input type="password" id="inp-wpin" maxlength="6" inputmode="numeric" placeholder="••••" onkeydown="if(event.key==='Enter')unlockW()" class="i text-center tracking-[0.4em] font-black text-xl"><div class="flex gap-2"><button type="button" onclick="mod('modal-table',0)" class="flex-1 bs py-2.5 text-xs">Cerrar</button><button type="button" onclick="unlockW()" class="flex-1 b py-2.5 text-xs">Desbloquear</button></div></div><div id="tl-grid" class="hidden space-y-3"><h3 class="font-display font-black text-lg text-emerald-400">Modo Mesera • Elegir Mesa</h3><div id="tg-btns" class="grid grid-cols-4 gap-2 max-h-64 overflow-y-auto"></div><button type="button" onclick="relockT()" class="w-full bs py-2 text-xs text-amber-300">🔒 Bloquear en Mesa Actual</button><button type="button" onclick="mod('modal-table',0)" class="w-full bs py-2 text-xs">Cerrar</button></div></div></div>
+
+<div id="modal-apin" class="m"><div class="c border-amber-500/40 w-full max-w-sm text-center space-y-4"><h3 class="font-display font-black text-xl">Panel Caja & Admin</h3><p class="text-xs text-stone-400">Ingresa tu PIN de acceso autorizado.</p><input type="password" id="inp-apin" maxlength="8" inputmode="numeric" placeholder="••••" onkeydown="if(event.key==='Enter')chkAdm()" class="i text-center tracking-[0.5em] font-black text-2xl"><div class="flex gap-2"><button type="button" onclick="mod('modal-apin',0)" class="flex-1 bs py-3 text-sm">Cancelar</button><button type="button" onclick="chkAdm()" class="flex-1 b py-3 text-sm">Entrar</button></div></div></div>
+
+<div id="modal-cancel" class="m z-[60]"><div class="c border-red-500/50 w-full max-w-md space-y-3"><div class="flex justify-between items-center"><h3 id="can-t" class="font-display font-black text-lg text-red-400">Justificar Cancelación</h3><button type="button" onclick="mod('modal-cancel',0)" class="bs w-8 h-8 rounded-full">✕</button></div><div id="can-sum" class="bg-stone-950 border border-stone-800 rounded-xl p-3 text-xs"></div><label class="block text-xs font-bold uppercase text-red-400">Motivo escrito obligatorio (mín. 5 letras) *</label><textarea id="can-why" rows="3" placeholder="Ej. Cliente cambió de opinión, producto agotado..." class="i"></textarea><div class="flex gap-2"><button type="button" onclick="mod('modal-cancel',0)" class="flex-1 bs py-2.5 text-xs">Volver</button><button type="button" onclick="doCancel()" class="flex-1 bg-red-600 text-white font-display font-extrabold rounded-xl py-2.5 text-xs">Confirmar Anulación</button></div></div></div>
+
+<div id="modal-2002" class="m z-[60]"><div class="c border-amber-500/50 w-full max-w-sm text-center space-y-3"><div class="text-2xl">🔐</div><h3 id="k2-t" class="font-display font-black text-lg">Autorización</h3><p id="k2-d" class="text-xs text-stone-400"></p><input type="password" id="inp-2002" maxlength="8" inputmode="numeric" placeholder="••••" onkeydown="if(event.key==='Enter')sub2002()" class="i text-center tracking-[0.5em] font-black text-2xl"><div class="flex gap-2"><button type="button" onclick="mod('modal-2002',0)" class="flex-1 bs py-2.5 text-xs">Cancelar</button><button type="button" onclick="sub2002()" class="flex-1 b py-2.5 text-xs">Validar</button></div></div></div>
+
+<!-- VISTA ADMIN -->
+<div id="view-admin" class="hidden min-h-screen flex-col">
+<header class="bg-stone-900 border-b border-amber-500/30 px-4 py-3 sticky top-0 z-30 np">
+<div class="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+<div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2.5"><div id="adm-logo" class="w-9 h-9 rounded-full overflow-hidden"></div><div><h1 id="adm-title" class="font-display font-black text-sm uppercase">CAJA Y ADMIN</h1><p id="adm-sync" class="text-[11px] font-semibold"></p></div></div><div class="flex gap-2 lg:hidden"><button type="button" onclick="playChime()" class="bs px-2.5 py-1.5 text-xs text-amber-400">🔔</button><button type="button" onclick="outAdm()" class="bs px-3 py-1.5 text-xs text-red-400">Salir</button></div></div>
+<div class="flex gap-2 overflow-x-auto ns">
+<button type="button" id="at-tables" onclick="setTab('tables')" class="whitespace-nowrap px-3 py-2 text-xs b">Mesas</button>
+<button type="button" id="at-audit" onclick="setTab('audit')" class="whitespace-nowrap px-3 py-2 text-xs bs">Bitácora & PDF</button>
+<button type="button" id="at-menu" onclick="setTab('menu')" class="whitespace-nowrap px-3 py-2 text-xs bs">Menú & Fotos</button>
+<button type="button" id="at-promos" onclick="setTab('promos')" class="whitespace-nowrap px-3 py-2 text-xs bs">Promos</button>
+<button type="button" id="at-brand" onclick="setTab('brand')" class="whitespace-nowrap px-3 py-2 text-xs bs">Marca & Nube</button>
+<button type="button" id="at-qrs" onclick="setTab('qrs')" class="whitespace-nowrap px-3 py-2 text-xs bs">QRs</button>
+<button type="button" onclick="playChime()" class="hidden lg:block bs px-3 py-2 text-xs text-amber-400">🔔</button>
+<button type="button" onclick="outAdm()" class="hidden lg:block bs px-3 py-2 text-xs text-red-400">Salir</button>
+</div>
+</div>
+</header>
+
+<main class="max-w-7xl w-full mx-auto p-4 flex-1">
+<section id="as-tables" class="space-y-4"><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="c"><p class="text-[11px] text-stone-400 font-bold uppercase">Activas</p><p id="kpi-occ" class="font-display font-black text-2xl"></p></div><div class="c border-amber-500/30"><p class="text-[11px] text-amber-400 font-bold uppercase">Recibidos</p><p id="kpi-pen" class="font-display font-black text-2xl text-amber-400"></p></div><div class="c border-orange-500/30"><p class="text-[11px] text-orange-400 font-bold uppercase">Cocina</p><p id="kpi-cok" class="font-display font-black text-2xl text-orange-400"></p></div><div class="c border-emerald-500/30"><p class="text-[11px] text-emerald-400 font-bold uppercase">Por Cobrar</p><p id="kpi-rev" class="font-display font-black text-2xl text-emerald-400"></p></div></div><div id="adm-tables" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div></section>
+
+<section id="as-audit" class="hidden space-y-4">
+<div class="c border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><h2 class="font-display font-black text-lg">Bitácora & Corte Diario PDF</h2><p class="text-xs text-stone-400">Reporte limpio sin QR. Protegido con clave de autorización al descargar.</p></div><div class="flex flex-wrap gap-2"><input type="date" id="audit-date" onchange="renderAudit()" class="i w-auto text-xs"><button type="button" onclick="reqPdf()" class="b px-4 py-2 text-xs">🔐 Descargar Corte PDF</button></div></div>
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="c border-emerald-500/30"><p class="text-[11px] text-emerald-400 font-bold uppercase">Cobrado</p><p id="ak-paid" class="font-display font-black text-xl text-emerald-400"></p></div><div class="c border-amber-500/30"><p class="text-[11px] text-amber-400 font-bold uppercase">Abiertas</p><p id="ak-open" class="font-display font-black text-xl text-amber-400"></p></div><div class="c border-red-500/30"><p class="text-[11px] text-red-400 font-bold uppercase">Cancelado</p><p id="ak-can" class="font-display font-black text-xl text-red-400"></p></div><div class="c"><p class="text-[11px] text-stone-400 font-bold uppercase">Eventos</p><p id="ak-ev" class="font-display font-black text-xl"></p></div></div>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4"><div class="c border-red-500/30 space-y-2"><h3 class="font-bold text-xs uppercase text-red-400">Justificaciones de Cancelación</h3><div id="au-cancels" class="space-y-2 max-h-72 overflow-y-auto"></div></div><div class="c border-emerald-500/30 space-y-2"><h3 class="font-bold text-xs uppercase text-emerald-400">Comandas Cobradas</h3><div id="au-sales" class="space-y-2 max-h-72 overflow-y-auto"></div></div></div>
+<div class="c space-y-2"><h3 class="font-bold text-xs uppercase text-amber-400">Bitácora Cronológica Completa</h3><div id="au-time" class="space-y-2 max-h-80 overflow-y-auto"></div></div>
+</section>
+
+<section id="as-menu" class="hidden space-y-4">
+<div class="c border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><h2 class="font-display font-black text-lg">Menú, Fotos Comprimidas y Agotados</h2><p class="text-xs text-stone-400">Toca cualquier sabor para agotarlo/activarlo al instante.</p></div><button type="button" onclick="openDish()" class="b px-4 py-2.5 text-xs">+ Nuevo Platillo</button></div>
+<div class="flex gap-2"><input type="text" id="adm-q" oninput="renderAdmMenu()" placeholder="Buscar..." class="i flex-1 text-xs"><select id="adm-fc" onchange="renderAdmMenu()" class="i w-auto text-xs"><option value="Todos">Todas</option><option>Mariscos</option><option>Carnes</option><option>Ceviches</option><option>Bebidas</option><option>Bebidas Preparadas</option></select></div>
+<div id="adm-menu" class="space-y-5"></div>
+</section>
+
+<section id="as-promos" class="hidden space-y-4"><div class="c border-amber-500/30 flex justify-between items-center"><h2 class="font-display font-black text-lg">Promociones</h2><button type="button" onclick="openPromo()" class="b px-4 py-2 text-xs">+ Nueva Promo</button></div><div id="adm-promos" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div></section>
+
+<section id="as-brand" class="hidden max-w-2xl mx-auto space-y-4">
+<div class="c border-emerald-500/30 space-y-3"><h2 class="font-display font-black text-base text-emerald-400">Nube en Tiempo Real (Firebase RTDB)</h2><div class="flex gap-2"><input type="url" id="cfg-fb" placeholder="https://menu-tequila-island-default-rtdb.firebaseio.com" class="i font-mono text-xs flex-1"><button type="button" onclick="saveFbUrl()" class="b px-4 text-xs">Conectar</button></div><div class="flex justify-between items-center text-[11px]"><span id="cloud-det" class="text-stone-400"></span><button type="button" onclick="pushCloud()" class="bs px-3 py-1.5 text-amber-400">Subir Menú y Marca</button></div></div>
+<div class="c border-amber-500/30 space-y-3"><h2 class="font-display font-black text-base">Marca, Logo y Seguridad</h2><div class="flex items-center gap-4"><div id="brand-prev" class="w-20 h-20 rounded-full overflow-hidden shrink-0"></div><div class="flex flex-wrap gap-2"><label class="b px-3 py-2 text-xs">Subir Logo<input type="file" accept="image/*" onchange="upLogo(event)" class="hidden"></label><button type="button" onclick="resetLogo()" class="bs px-3 py-2 text-xs">Logo Original</button></div></div><input type="text" id="cfg-name" class="i"><textarea id="cfg-tag" rows="2" class="i"></textarea><div class="grid grid-cols-2 gap-3"><div><label class="text-[11px] text-amber-400 font-bold">Mesas (1-200)</label><input type="number" id="cfg-mesas" min="1" max="200" class="i"></div><div><label class="text-[11px] text-amber-400 font-bold">PIN Caja</label><input type="text" id="cfg-pin" maxlength="8" class="i font-mono"></div></div><button type="button" onclick="saveBrandCfg()" class="w-full b py-3 text-sm">Guardar Marca</button></div>
+
+<!-- CREADOR LIBRE DE ANIMACIONES DEL LOGO -->
+<div class="c border-amber-500/30 space-y-3">
+<div class="flex justify-between items-center gap-2"><div><h3 class="font-display font-black text-sm">Animaciones Personalizadas del Logo</h3><p class="text-[11px] text-stone-400">Coloca GIFs, imágenes, emojis o adornos a tu gusto alrededor del logo.</p></div><button type="button" id="btn-fx-un" onclick="reqFx2002()" class="bs px-3 py-2 text-xs text-amber-400">🔐 Desbloquear</button></div>
+<div id="fx-ctrl" class="hidden space-y-3 pt-2 border-t border-stone-800">
+<div class="bg-stone-950 border border-stone-800 rounded-2xl h-36 relative overflow-hidden flex items-center justify-center">
+<div id="fx-prev-logo" class="w-20 h-20 rounded-full overflow-hidden border-2 border-amber-400"></div>
+<div id="fx-prev-stage" class="absolute inset-0 pointer-events-none flex items-center justify-center"></div>
+<button type="button" onclick="rndPrevFx(1)" class="absolute bottom-2 right-2 bs text-[10px] px-2.5 py-1 border border-stone-700">▶ Probar</button>
+</div>
+<div class="flex flex-wrap gap-1.5">
+<button type="button" onclick="addFx('emoji','🔥')" class="b px-2.5 py-1.5 text-[11px]">+ Emoji / Texto</button>
+<label class="b px-2.5 py-1.5 text-[11px]">+ Imagen / GIF<input type="file" accept="image/*" onchange="upNewFxImg(event)" class="hidden"></label>
+<button type="button" onclick="addFx('svg','hat',{anim:'none',x:12,y:-38,size:46,rot:16})" class="bs px-2.5 py-1.5 text-[11px]">+ Gorrito</button>
+<button type="button" onclick="addFx('svg','bat',{anim:'fly',cnt:3,trig:'enter',size:32,spd:2})" class="bs px-2.5 py-1.5 text-[11px]">+ Murciélagos</button>
+<button type="button" onclick="addFx('svg','crest',{anim:'float',x:-68,y:0,size:40})" class="bs px-2.5 py-1.5 text-[11px]">+ Escudo</button>
+</div>
+<div id="fx-layers-list" class="flex flex-wrap gap-1.5"></div>
+<div id="fx-editor-box" class="hidden bg-stone-950 border border-stone-800 rounded-xl p-3 space-y-2.5 text-xs">
+<div class="flex gap-2 items-center"><input type="text" id="fxe-val" oninput="updFx('val',this.value)" placeholder="Emoji o texto..." class="i flex-1 text-xs"><label class="bs px-2.5 py-2 text-[11px] shrink-0">Cambiar Img/GIF<input type="file" accept="image/*" onchange="upRepFxImg(event)" class="hidden"></label><button type="button" onclick="delSelFx()" class="bg-red-950 text-red-300 px-2.5 py-2 rounded-xl text-[11px] font-bold">Borrar</button></div>
+<div class="grid grid-cols-2 gap-2">
+<select id="fxe-anim" onchange="updFx('anim',this.value)" class="i text-xs"><option value="none">Movimiento: Fijo</option><option value="float">Flotar suave</option><option value="pulse">Latido / Brillo</option><option value="spin">Girar</option><option value="swing">Balanceo</option><option value="fly">Volar alrededor</option><option value="rain">Lluvia / Cayendo</option></select>
+<select id="fxe-trig" onchange="updFx('trig',this.value)" class="i text-xs"><option value="always">Mostrar: Siempre</option><option value="enter">Solo al entrar / subir</option></select>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+<div>Tamaño:<input type="range" id="fxe-size" min="18" max="120" oninput="updFx('size',+this.value)" class="w-full"></div>
+<div>Pos X:<input type="range" id="fxe-x" min="-110" max="110" oninput="updFx('x',+this.value)" class="w-full"></div>
+<div>Pos Y:<input type="range" id="fxe-y" min="-80" max="80" oninput="updFx('y',+this.value)" class="w-full"></div>
+<div>Ángulo:<input type="range" id="fxe-rot" min="-180" max="180" oninput="updFx('rot',+this.value)" class="w-full"></div>
+<div>Velocidad:<input type="range" id="fxe-spd" min="0.6" max="6" step="0.2" oninput="updFx('spd',+this.value)" class="w-full"></div>
+<div>Copias (1-6):<input type="range" id="fxe-cnt" min="1" max="6" oninput="updFx('cnt',+this.value)" class="w-full"></div>
+</div>
+<div class="text-[11px]">Opacidad:<input type="range" id="fxe-op" min="20" max="100" oninput="updFx('op',+this.value)" class="w-full"></div>
+</div>
+</div>
+</div>
+</section>
+
+<section id="as-qrs" class="hidden space-y-4">
+<div class="c border-amber-500/30 space-y-3 np">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><h2 class="font-display font-black text-lg">Códigos QR por Mesa</h2><p class="text-xs text-stone-400">Agrega todas las mesas que necesites y genera sus QR al instante.</p></div><button type="button" onclick="window.print()" class="b px-4 py-2.5 text-xs self-start">Imprimir QRs</button></div>
+<div class="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-800"><span class="text-xs text-stone-300 font-bold">Total mesas:</span><button type="button" onclick="chgMesas(-1)" class="bs px-3 py-1.5 text-sm font-black">-</button><input type="number" id="qr-cnt" min="1" max="200" class="i w-20 text-center text-xs font-bold"><button type="button" onclick="setMesasInp()" class="b px-3 py-1.5 text-xs">Aplicar</button><button type="button" onclick="chgMesas(1)" class="b px-3 py-1.5 text-xs">+ Agregar 1 Mesa</button></div>
+<div class="flex flex-col sm:flex-row gap-2 sm:items-center"><span class="text-[11px] text-stone-400 shrink-0">URL del sitio (opcional):</span><input type="url" id="qr-base" oninput="rndQRs(1)" placeholder="Automática (o pega tu link https://...)" class="i text-xs font-mono flex-1"></div>
+</div>
+<div id="printable-qr-area" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+</section>
+</main>
+</div>
+
+<!-- MODAL EDITOR PLATILLO / PROMO -->
+<div id="modal-dish" class="m"><div class="c border-amber-500/40 w-full max-w-lg flex flex-col max-h-[90vh] space-y-3"><div class="flex justify-between items-center border-b border-stone-800 pb-3"><h3 id="ed-t" class="font-display font-black text-lg">Platillo</h3><button type="button" onclick="mod('modal-dish',0)" class="bs w-8 h-8 rounded-full">✕</button></div><div class="space-y-3 overflow-y-auto flex-1 text-sm"><input type="hidden" id="ed-id"><div class="bg-stone-950 border border-stone-800 rounded-xl p-3 flex items-center gap-3"><div id="ed-pbox" class="w-16 h-16 rounded-xl bg-stone-900 border border-stone-700 overflow-hidden flex items-center justify-center shrink-0 text-[10px] text-stone-500">Sin foto</div><div class="flex-1 space-y-1"><p id="ed-pinfo" class="text-[11px] text-stone-400">Foto comprimida automática.</p><div class="flex gap-2"><label class="b px-3 py-1 text-[11px]">Subir Foto<input type="file" accept="image/*" onchange="upDishPhoto(event)" class="hidden"></label><button type="button" onclick="clrDishPhoto()" class="bs px-2.5 py-1 text-[11px]">Quitar</button></div></div></div><input type="text" id="ed-name" placeholder="Nombre *" class="i"><div class="grid grid-cols-2 gap-2"><select id="ed-cat" class="i"><option>Mariscos</option><option>Carnes</option><option>Ceviches</option><option>Bebidas</option><option>Bebidas Preparadas</option></select><input type="number" step="0.5" min="0" id="ed-price" placeholder="Precio Q. *" class="i"></div><textarea id="ed-desc" rows="2" placeholder="Descripción" class="i"></textarea><div class="grid grid-cols-2 gap-2"><input type="text" id="ed-badge" placeholder="Etiqueta" class="i"><label class="flex items-center gap-2 text-xs"><input type="checkbox" id="ed-sides">Guarnición</label></div><div class="bg-stone-950 border border-stone-800 rounded-xl p-3 space-y-2"><div class="flex justify-between"><span class="text-xs font-bold text-amber-400">Sabores / Opciones</span><button type="button" onclick="addVarRow()" class="text-xs text-amber-300 font-bold">+ Fila</button></div><div class="flex gap-1.5"><input type="text" id="ed-bulk" placeholder="Coca-Cola, Sprite..." class="i text-xs"><button type="button" onclick="addBulk()" class="bs px-3 text-xs">Añadir</button></div><div id="ed-vars" class="space-y-1.5"></div></div><label class="flex justify-between items-center bg-red-950/30 border border-red-500/30 rounded-xl p-2.5 text-xs text-red-300"><span>Marcar AGOTADO</span><input type="checkbox" id="ed-sold"></label></div><div class="flex gap-2 pt-2 border-t border-stone-800"><button type="button" onclick="mod('modal-dish',0)" class="flex-1 bs py-2.5 text-sm">Cancelar</button><button type="button" onclick="saveDish()" class="flex-1 b py-2.5 text-sm">Guardar</button></div></div></div>
+
+<div id="modal-promo" class="m"><div class="c border-amber-500/40 w-full max-w-md space-y-3"><div class="flex justify-between items-center border-b border-stone-800 pb-2"><h3 class="font-display font-black text-lg">Promoción</h3><button type="button" onclick="mod('modal-promo',0)" class="bs w-8 h-8 rounded-full">✕</button></div><input type="text" id="pr-t" placeholder="Título *" class="i"><textarea id="pr-d" rows="2" placeholder="Descripción *" class="i"></textarea><div class="grid grid-cols-2 gap-2"><input type="text" id="pr-b" value="PROMO" class="i"><input type="number" step="0.5" id="pr-p" placeholder="Precio Q." class="i"></div><label class="flex items-center gap-2 text-xs text-emerald-400"><input type="checkbox" id="pr-a" checked>Activa</label><div class="flex gap-2"><button type="button" onclick="mod('modal-promo',0)" class="flex-1 bs py-2.5 text-sm">Cancelar</button><button type="button" onclick="savePromo()" class="flex-1 b py-2.5 text-sm">Guardar</button></div></div></div>
+
+<script>
+(function(){
+"use strict";
+const DEFAULT_FIREBASE_URL="https://menu-tequila-island-default-rtdb.firebaseio.com",WAITRESS_PIN="2515",KEY_2002="2002";
+const el=id=>document.getElementById(id),esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
+window.el=el;window.mod=(id,on)=>{const e=el(id);if(e)e.classList.toggle("open",!!on);};
+const LOGO_SVG=`<svg viewBox="0 0 200 200" class="w-full h-full rounded-full bg-stone-950"><defs><radialGradient id="s" cx="50%" cy="45%" r="45%"><stop offset="0%" stop-color="#fde047"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#dc2626"/></radialGradient><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs><circle cx="100" cy="100" r="95" fill="#0c0a09" stroke="url(#g)" stroke-width="5"/><circle cx="100" cy="100" r="88" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3" opacity=".7"/><circle cx="100" cy="72" r="34" fill="url(#s)"/><path d="M55 96 Q100 90 145 96 Q130 105 70 105 Z" fill="#ea580c" opacity=".85"/><path d="M84 94 Q80 68 70 54 M70 54 Q55 52 48 60 M70 54 Q60 42 50 40 M70 54 Q76 40 85 38 M70 54 Q84 48 88 57" stroke="#0c0a09" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M96 94 Q100 74 108 62 M108 62 Q96 58 90 64 M108 62 Q104 50 98 48 M108 62 Q116 52 124 52 M108 62 Q120 60 123 68" stroke="#0c0a09" stroke-width="3" fill="none" stroke-linecap="round"/><text x="100" y="132" text-anchor="middle" fill="#fbbf24" font-family="Montserrat,sans-serif" font-weight="900" font-size="25">TEQUILA</text><text x="100" y="156" text-anchor="middle" fill="#f97316" font-family="Montserrat,sans-serif" font-weight="900" font-size="23" letter-spacing="2">ISLAND</text><text x="100" y="172" text-anchor="middle" fill="#fafaf9" font-family="Inter,sans-serif" font-weight="700" font-size="8.5" letter-spacing="3">RESTAURANTE</text></svg>`;
+const FX_SVG={
+hat:`<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-lg"><path d="M12 42 C16 18,36 8,52 18 C44 26,46 36,48 42 Z" fill="#dc2626"/><circle cx="53" cy="20" r="6" fill="#fafaf9"/><rect x="8" y="39" width="43" height="10" rx="5" fill="#fafaf9"/></svg>`,
+bat:`<svg viewBox="0 0 40 22" class="w-full h-full drop-shadow"><path d="M20 12 C14 4,5 2,1 9 C6 11,10 14,14 16 C16 14,18 14,20 16 C22 14,24 14,26 16 C30 14,34 11,39 9 C35 2,26 4,20 12 Z" fill="#f59e0b"/><circle cx="20" cy="12" r="2.6" fill="#0c0a09"/></svg>`,
+crest:`<svg viewBox="0 0 44 48" class="w-full h-full drop-shadow"><path d="M22 3 L40 10 V24 C40 35 31 42 22 45 C13 42 4 35 4 24 V10 Z" fill="#1c1917" stroke="#f59e0b" stroke-width="2.5"/><circle cx="22" cy="23" r="8" fill="#fafaf9"/></svg>`
+};
+const SIDES=["Tajadas","Papitas","Tostones","Yuca frita","Ensalada","Arroz blanco","Rice and beans"];
+const D=(id,cat,name,desc,price,o={})=>({id,category:cat,name,desc,price,badge:o.b||null,hasSides:!!o.s,soldOut:false,img:"",variants:o.v?o.v.map(x=>({name:x[0],price:x[1]??price,soldOut:false})):null});
+const INIT_MENU=[
+D("m1","Mariscos","Tapado Caribeño o Machuca","Camarones, caracol, jaiba burro y pescado frito en caldo tradicional de coco.",150,{b:"Especialidad"}),
+D("m2","Mariscos","Camarones","Camarones frescos preparados al momento a tu elección.",125,{v:[["Empanizados"],["Al Ajillo"]]}),
+D("m3","Mariscos","Caracol","Tierno caracol del Caribe preparado al gusto.",125,{v:[["Empanizado"],["Al Ajillo"]]}),
+D("m4","Mariscos","Pescado Frito","Pescado entero dorado y crujiente acompañado de guarniciones.",125),
+D("m5","Mariscos","Langosta 1 1/2 a 2 libras","Langosta fresca del Caribe preparada al gusto.",220,{b:"Premium",v:[["Al Ajillo"],["A la Plancha"]]}),
+D("m6","Mariscos","Langosta de 3 libras","Imponente langosta gigante rellena de camarón gratinado.",350,{b:"Rellena"}),
+D("m7","Mariscos","Albóndigas de Banano Verde","Con leche de coco, pescado frito y arroz blanco.",125),
+D("m8","Mariscos","Sopa de Mariscos","Sustanciosa sopa levantamuertos cargada de mariscos frescos.",150),
+D("c1","Carnes","Costilla en Barbacoa","Jugosa costilla bañada en salsa barbacoa especial.",80,{s:1}),
+D("c2","Carnes","Bistec de Res o en Barbacoa","Corte suave de res preparado a tu elección.",95,{s:1,v:[["Bistec de Res"],["En Barbacoa"]]}),
+D("c3","Carnes","Hamburguesa","Carne artesanal jugosa con vegetales y aderezos.",50,{v:[["Con papas",50],["Sin papas",35]]}),
+D("c4","Carnes","Alitas a la Barbacoa","Alitas doradas bañadas en salsa BBQ.",80,{s:1}),
+D("c5","Carnes","Medallones de Pollo","Crujientes medallones de pechuga de pollo.",60,{v:[["Con papas fritas"],["Con tostones"]]}),
+D("c6","Carnes","Pollo","Piezas de pollo preparadas a tu estilo.",75,{s:1,v:[["En barbacoa"],["Guisado"],["Frito"]]}),
+D("cv1","Ceviches","Ceviche de Camarón","Camarón fresco curtido en limón con cebolla, cilantro y tomate.",100),
+D("cv2","Ceviches","Ceviche de Caracol","Caracol fresco picado fino al estilo costeño.",100),
+D("cv3","Ceviches","Ceviche de Burro","Auténtico sabor local preparado fresco al momento.",100),
+D("cv4","Ceviches","Ceviche Mixto","Combinación de mariscos frescos en jugo cítrico de la casa.",150,{b:"Favorito"}),
+D("b1","Bebidas","Agua Pura","Botella de agua pura bien fría.",10),
+D("b2","Bebidas","Sodas","Elige tu sabor favorito bien frío.",10,{v:[["Coca-Cola"],["Sprite"],["Fanta Naranja"],["Fanta Uva"],["7Up"],["Pepsi"],["Otro sabor (en nota)"]]}),
+D("b3","Bebidas","Marinero","Bebida refrescante bien fría.",10),D("b4","Bebidas","Powerade","Bebida hidratante fría.",15),
+D("b5","Bebidas","Gatorade","Bebida isotónica bien fría.",15),D("b6","Bebidas","Raptor","Bebida energizante fría.",10),
+D("b7","Bebidas","Adrenaline","Bebida energizante.",18),D("b8","Bebidas","Red Bull","Bebida energizante premium.",25),
+D("bp1","Bebidas Preparadas","Michelada","Cerveza fría preparada con limón, sal y mezcla de la casa.",35,{v:[["Gallo",35],["Modelo",40],["Corona",40]]}),
+D("bp2","Bebidas Preparadas","Cimarrona","Agua mineral preparada con limón y sal.",20),
+D("bp3","Bebidas Preparadas","Piña Colada","Cremosa mezcla tropical de piña y coco.",45,{v:[["Con Ron / Tequila",45],["Sin Alcohol (Virgen)",35]]}),
+D("bp4","Bebidas Preparadas","Margarita de Tequila","Clásica margarita frozen o en las rocas.",45),
+D("bp5","Bebidas Preparadas","Mojito Caribeño","Hierbabuena fresca, limón, ron y soda.",40)
+];
+const SK={M:"ti_v3_menu",P:"ti_v3_promos",B:"ti_v3_brand",O:"ti_v3_orders",A:"ti_v3_audit_log",S:"ti_v3_sales_history",F:"ti_v3_fb_url"};
+let S={mesa:1,w:0,fxu:0,selFx:0,fb:"",fbOk:0,cat:"Todos",cart:[],mode:"kitchen",tab:"tables",adm:0,menu:[],promos:[],orders:{},audit:[],sales:[],brand:{name:"Tequila Island Restaurante",tagline:"Si hay que comer, hay que comer y si hay que beber, hay que beber porque hoy estamos y mañana no.",tableCount:12,pin:"1234",logoDataUrl:"",fx:[]}};
+let opt={it:null,vi:0,side:SIDES[0],qty:1},pendCan=null,cb2002=null,dishImg="",lastY=0,lastBurst=0,evSrc=null;
+
+const fbUrl=()=>(S.fb||DEFAULT_FIREBASE_URL||"").trim().replace(/\/+$/,"");
+const sSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return 1;}catch(e){toast("Memoria llena; reduce archivos.","error");return 0;}};
+const dKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const tStr=(d=new Date())=>d.toLocaleTimeString("es-GT",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const nOrd=r=>{const o={};if(r&&typeof r==="object")Object.entries(r).forEach(([k,v])=>{if(v)o[k.startsWith("m_")?k.slice(2):k]=v;});return o;};
+const nLst=r=>!r?[]:(Array.isArray(r)?r.filter(Boolean):Object.values(r).filter(Boolean));
+function updCloudUI(ok){S.fbOk=ok;const u=fbUrl(),a=el("adm-sync"),d=el("cloud-det");if(!u){if(a){a.textContent="● Modo Local";a.className="text-[11px] text-amber-400 font-semibold";}if(d)d.textContent="Sin URL (local).";return;}if(a){a.textContent=ok?"● Nube en Tiempo Real":"● Reconectando...";a.className=ok?"text-[11px] text-emerald-400 font-semibold":"text-[11px] text-orange-400 font-semibold";}if(d)d.textContent=ok?`Conectado: ${u}`:`Conectando: ${u}`;}
+const cPut=(p,d)=>{const u=fbUrl();if(u)fetch(`${u}/ti_data/${p}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}).catch(()=>{});};
+const cDel=p=>{const u=fbUrl();if(u)fetch(`${u}/ti_data/${p}.json`,{method:"DELETE"}).catch(()=>{});};
+const cPost=(p,d)=>{const u=fbUrl();if(u)fetch(`${u}/ti_data/${p}.json`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}).catch(()=>{});};
+function applySnap(d){if(!d||typeof d!=="object")return;if(d.menu){S.menu=nLst(d.menu);sSet(SK.M,S.menu);}if(d.promos!==undefined){S.promos=nLst(d.promos);sSet(SK.P,S.promos);}if(d.brand){S.brand=Object.assign({},S.brand,d.brand);if(!Array.isArray(S.brand.fx))S.brand.fx=[];sSet(SK.B,S.brand);}if(d.orders!==undefined){S.orders=nOrd(d.orders);sSet(SK.O,S.orders);}if(d.auditLog!==undefined){S.audit=nLst(d.auditLog).sort((a,b)=>(b.iso||"").localeCompare(a.iso||""));sSet(SK.A,S.audit);}if(d.salesHistory!==undefined){S.sales=nLst(d.salesHistory).sort((a,b)=>(b.dateKey+b.paidAt).localeCompare(a.dateKey+a.paidAt));sSet(SK.S,S.sales);}refresh();}
+function cPull(){const u=fbUrl();if(u)fetch(`${u}/ti_data.json`).then(r=>r.json()).then(d=>{updCloudUI(1);if(d)applySnap(d);}).catch(()=>updCloudUI(0));}
+function cConn(){const u=fbUrl();if(evSrc){try{evSrc.close();}catch(e){}evSrc=null;}if(!u){updCloudUI(0);return;}try{evSrc=new EventSource(`${u}/ti_data.json`);evSrc.onopen=()=>updCloudUI(1);evSrc.addEventListener("put",e=>{updCloudUI(1);try{const p=JSON.parse(e.data);if(p.path==="/")applySnap(p.data);else if(p.path.startsWith("/orders/")){const k=p.path.replace("/orders/","").split("/")[0],ck=k.startsWith("m_")?k.slice(2):k,prev=JSON.stringify(S.orders[ck]||null);if(p.data===null)delete S.orders[ck];else S.orders[ck]=p.data;sSet(SK.O,S.orders);if(S.adm&&p.data&&prev!==JSON.stringify(p.data))playChime();refresh();}else cPull();}catch(x){}});evSrc.onerror=()=>updCloudUI(0);}catch(x){updCloudUI(0);}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&fbUrl())cPull();});
+
+function load(){
+try{S.fb=localStorage.getItem(SK.F)||"";S.menu=JSON.parse(localStorage.getItem(SK.M))||JSON.parse(JSON.stringify(INIT_MENU));S.promos=JSON.parse(localStorage.getItem(SK.P))||[];const b=JSON.parse(localStorage.getItem(SK.B));if(b){S.brand=Object.assign({},S.brand,b);if(!Array.isArray(S.brand.fx))S.brand.fx=[];}S.orders=JSON.parse(localStorage.getItem(SK.O))||{};S.audit=JSON.parse(localStorage.getItem(SK.A))||[];S.sales=JSON.parse(localStorage.getItem(SK.S))||[];}catch(e){S.menu=JSON.parse(JSON.stringify(INIT_MENU));}
+}
+const saveMenu=()=>{const ok=sSet(SK.M,S.menu);cPut("menu",S.menu);return ok;};
+const savePromos=()=>{sSet(SK.P,S.promos);cPut("promos",S.promos);};
+const saveBrand=()=>{const ok=sSet(SK.B,S.brand);cPut("brand",S.brand);return ok;};
+const saveOrd=(m,o)=>{if(!o){delete S.orders[String(m)];sSet(SK.O,S.orders);cDel(`orders/m_${m}`);}else{S.orders[String(m)]=o;sSet(SK.O,S.orders);cPut(`orders/m_${m}`,o);}};
+function logEv(o){const n=new Date(),e={id:`L-${Date.now()}-${Math.floor(Math.random()*999)}`,dateKey:dKey(n),timeStr:tStr(n),iso:n.toISOString(),tableNum:Number(o.m),orderId:o.id||"-",action:o.a,actor:o.by,details:o.d,amount:Number(o.q)||0,reason:o.r||""};S.audit.unshift(e);if(S.audit.length>1500)S.audit=S.audit.slice(0,1500);sSet(SK.A,S.audit);cPost("auditLog",e);}
+
+function drawFxStage(box,scale,burst){
+if(!box)return;box.innerHTML="";
+(S.brand.fx||[]).forEach(f=>{
+if(f.trig==="enter"&&!burst)return;
+const cnt=Math.max(1,Math.min(6,f.cnt||1)),sz=Math.round((f.size||40)*scale),ac=f.anim&&f.anim!=="none"?`fx-${f.anim}`:"";
+for(let i=0;i<cnt;i++){
+const spread=cnt>1?Math.round((i-(cnt-1)/2)*(42*scale)):0;
+const ox=Math.round((f.x||0)*scale)+spread,oy=Math.round((f.y||0)*scale)+((cnt>1&&i%2)?-10*scale:0);
+const w=document.createElement("div");w.className="absolute flex items-center justify-center";
+w.style.width=`${sz}px`;w.style.height=`${sz}px`;w.style.opacity=(f.op??100)/100;
+w.style.transform=`translate(${ox}px,${oy}px) rotate(${f.rot||0}deg)`;
+const inn=document.createElement("div");inn.className=`w-full h-full flex items-center justify-center ${ac}`;
+inn.style.setProperty("--spd",`${f.spd||2.4}s`);inn.style.setProperty("--dx",`${(i%2?-1:1)*44*scale}px`);
+if(cnt>1)inn.style.animationDelay=`${i*0.18}s`;
+if(f.kind==="img"&&f.val)inn.innerHTML=`<img src="${f.val}" class="w-full h-full object-contain">`;
+else if(f.kind==="svg")inn.innerHTML=FX_SVG[f.val]||"";
+else inn.innerHTML=`<span style="font-size:${Math.round(sz*0.8)}px;line-height:1">${esc(f.val||"✨")}</span>`;
+w.appendChild(inn);box.appendChild(w);
+if(f.trig==="enter"&&f.anim==="fly")setTimeout(()=>w.remove(),((f.spd||2)*1000)+700);
+}
+});
+}
+function runClientFx(burst){
+const n=Date.now();if(burst&&n-lastBurst<2000)return;if(burst)lastBurst=n;
+drawFxStage(el("fx-stage"),1,burst);
+}
+window.addEventListener("scroll",()=>{const y=window.scrollY||0;if(!S.adm&&y<lastY&&y<160&&(S.brand.fx||[]).some(f=>f.trig==="enter"))runClientFx(1);lastY=y;},{passive:1});
+
+const logoHtml=()=>S.brand.logoDataUrl?`<img src="${S.brand.logoDataUrl}" class="w-full h-full object-cover rounded-full">`:LOGO_SVG;
+function applyBrand(){
+el("ui-logo").innerHTML=logoHtml();el("adm-logo").innerHTML=logoHtml();
+el("ui-name").textContent=S.brand.name;el("adm-title").textContent=`${S.brand.name} • CAJA`;
+el("ui-tag").textContent=`"${S.brand.tagline}"`;el("ft-tag").textContent=`"${S.brand.tagline}"`;
+el("ui-tbadge").textContent=S.w?`Mesera • Mesa #${S.mesa}`:`Mesa #${S.mesa}`;
+el("ui-tlock").textContent=S.w?"🔓":"🔒";
+el("fc-mesa").textContent=`Mesa #${S.mesa}`;el("cm-mesa").textContent=`Mesa #${S.mesa}`;
+runClientFx(0);
+}
+
+function renderTabs(){const cs=["Todos",...new Set(S.menu.map(i=>i.category))];el("ui-tabs").innerHTML=cs.map(c=>`<button type="button" onclick="selCat('${c.replace(/'/g,"\\'")}')" class="whitespace-nowrap px-4 py-2 text-xs ${S.cat===c?"b":"bs"}">${esc(c)}</button>`).join("");}
+window.selCat=c=>{S.cat=c;renderTabs();renderMenu();};
+function renderPromos(){const w=el("ui-promos-wrap"),l=el("ui-promos"),ap=S.promos.filter(p=>p.active);if(!ap.length){w.classList.add("hidden");return;}w.classList.remove("hidden");l.innerHTML=ap.map(p=>`<div class="c border-amber-500/40 flex flex-col justify-between gap-2"><div><span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500 text-stone-950">${esc(p.badge||"PROMO")}</span><h3 class="font-display font-extrabold text-base mt-1">${esc(p.title)}</h3><p class="text-xs text-stone-300 mt-1">${esc(p.desc)}</p></div>${p.price?`<div class="pt-2 border-t border-stone-800 flex justify-between items-center"><span class="font-display font-black text-amber-400">Q. ${Number(p.price).toFixed(2)}</span><button type="button" onclick="addPromo('${p.id}')" class="b text-xs px-3 py-1.5">+ Pedir</button></div>`:""}</div>`).join("");}
+window.addPromo=id=>{const p=S.promos.find(x=>x.id===id);if(p&&p.price)pushCart({itemId:p.id,name:`[PROMO] ${p.title}`,variant:null,side:null,note:"",unitPrice:Number(p.price),qty:1});};
+
+window.renderMenu=function(){
+const q=(el("inp-search").value||"").trim().toLowerCase();
+const fl=S.menu.filter(i=>(S.cat==="Todos"||i.category===S.cat)&&(!q||i.name.toLowerCase().includes(q)||(i.desc&&i.desc.toLowerCase().includes(q))||(i.variants&&i.variants.some(v=>v.name.toLowerCase().includes(q)))));
+if(!fl.length){el("ui-menu").innerHTML=`<div class="c text-center text-stone-400 text-sm">Sin resultados para "${esc(q)}".</div>`;return;}
+const g={};fl.forEach(i=>{(g[i.category]=g[i.category]||[]).push(i);});
+el("ui-menu").innerHTML=Object.entries(g).map(([cat,its])=>`<section class="space-y-3"><h2 class="font-display font-black text-base uppercase text-amber-400 border-b border-amber-500/20 pb-1.5">${esc(cat)}</h2><div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">${its.map(it=>{
+const hv=Array.isArray(it.variants)&&it.variants.length>0,so=it.soldOut||(hv&&it.variants.every(v=>v.soldOut)),need=hv||it.hasSides,pic=it.img||it.imageDataUrl;
+return `<article class="c ${so?"border-red-900/40 opacity-65":"hover:border-amber-500/40"} flex flex-col justify-between gap-3"><div>${pic?`<img src="${pic}" loading="lazy" class="w-full h-36 object-cover rounded-xl mb-2.5 ${so?"grayscale opacity-60":""}">`:""}<div class="flex justify-between gap-2"><h3 class="font-display font-extrabold text-base ${so?"line-through text-stone-400":""}">${esc(it.name)}</h3>${so?`<span class="text-[10px] font-black px-2 py-0.5 rounded bg-red-600 text-white shrink-0">AGOTADO</span>`:(it.badge?`<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0">${esc(it.badge)}</span>`:"")}</div><p class="text-xs text-stone-400 mt-1">${esc(it.desc||"")}</p>${hv?`<div class="flex flex-wrap gap-1 mt-2">${it.variants.map(v=>`<span class="text-[10px] px-2 py-0.5 rounded ${v.soldOut?"bg-red-950/60 text-red-400 line-through":"bg-stone-950 text-stone-300 border border-stone-800"}">${esc(v.name)}</span>`).join("")}</div>`:""}</div><div class="pt-2.5 border-t border-stone-800 flex justify-between items-center"><span class="font-display font-black text-lg text-amber-400">Q. ${Number(it.price).toFixed(2)}</span>${so?`<button disabled class="bs text-xs px-3 py-2 opacity-50">No disponible</button>`:`<button type="button" onclick="tapDish('${it.id}')" class="b text-xs px-4 py-2.5">${need?"Elegir / Pedir":"+ Agregar"}</button>`}</div></article>`;}).join("")}</div></section>`).join("");
+};
+
+window.tapDish=function(id){
+const it=S.menu.find(x=>x.id===id);if(!it||it.soldOut)return;
+const hv=Array.isArray(it.variants)&&it.variants.length>0;
+if(!hv&&!it.hasSides){pushCart({itemId:it.id,name:it.name,variant:null,side:null,note:"",unitPrice:Number(it.price),qty:1});return;}
+const fi=hv?Math.max(0,it.variants.findIndex(v=>!v.soldOut)):0;
+opt={it,vi:fi,side:SIDES[0],qty:1};
+const pic=it.img||it.imageDataUrl,im=el("opt-img");if(pic){im.src=pic;im.classList.remove("hidden");}else im.classList.add("hidden");
+el("opt-cat").textContent=it.category;el("opt-name").textContent=it.name;el("opt-desc").textContent=it.desc||"";el("opt-note").value="";el("opt-qty").textContent="1";
+if(hv){el("opt-var-w").classList.remove("hidden");el("opt-var-g").innerHTML=it.variants.map((v,i)=>`<button type="button" ${v.soldOut?"disabled":`onclick="pkVar(${i})"`} id="ov-${i}" class="flex justify-between p-2.5 rounded-xl border text-left ${v.soldOut?"border-red-900/40 opacity-55":"border-stone-700"} ${i===fi&&!v.soldOut?"border-amber-500 bg-amber-500/15":""}"><span class="text-sm font-bold ${v.soldOut?"line-through":""}">${esc(v.name)}</span>${v.soldOut?`<span class="text-[10px] bg-red-600 text-white px-2 py-0.5 rounded">Agotado</span>`:`<span class="font-bold text-amber-400">Q. ${Number(v.price).toFixed(2)}</span>`}</button>`).join("");}else el("opt-var-w").classList.add("hidden");
+if(it.hasSides){el("opt-side-w").classList.remove("hidden");el("opt-side-g").innerHTML=SIDES.map((s,i)=>`<button type="button" onclick="pkSide('${s.replace(/'/g,"\\'")}',${i})" id="os-${i}" class="p-2 rounded-xl border text-xs font-bold text-left ${i===0?"border-amber-500 bg-amber-500/15":"border-stone-700"}">${esc(s)}</button>`).join("");}else el("opt-side-w").classList.add("hidden");
+updOptTot();mod("modal-opt",1);
+};
+window.pkVar=i=>{if(opt.it.variants[i].soldOut)return;opt.vi=i;opt.it.variants.forEach((v,idx)=>{const b=el(`ov-${idx}`);if(b&&!v.soldOut)b.className=`flex justify-between p-2.5 rounded-xl border text-left ${idx===i?"border-amber-500 bg-amber-500/15":"border-stone-700"}`;});updOptTot();};
+window.pkSide=(s,i)=>{opt.side=s;SIDES.forEach((_,idx)=>{const b=el(`os-${idx}`);if(b)b.className=`p-2 rounded-xl border text-xs font-bold text-left ${idx===i?"border-amber-500 bg-amber-500/15":"border-stone-700"}`;});};
+window.adjOpt=d=>{opt.qty=Math.max(1,opt.qty+d);el("opt-qty").textContent=opt.qty;updOptTot();};
+function updOptTot(){const v=opt.it.variants?opt.it.variants[opt.vi]:null;el("opt-tot").textContent=`Q. ${((v?Number(v.price):Number(opt.it.price))*opt.qty).toFixed(2)}`;}
+window.addOpt=()=>{const v=opt.it.variants?opt.it.variants[opt.vi]:null;if(v&&v.soldOut)return toast("Sabor agotado","warning");pushCart({itemId:opt.it.id,name:opt.it.name,variant:v?v.name:null,side:opt.it.hasSides?opt.side:null,note:el("opt-note").value.trim(),unitPrice:v?Number(v.price):Number(opt.it.price),qty:opt.qty});mod("modal-opt",0);};
+
+function pushCart(e){const x=S.cart.findIndex(c=>c.itemId===e.itemId&&c.variant===e.variant&&c.side===e.side&&c.note===e.note);if(x>-1)S.cart[x].qty+=e.qty;else S.cart.push(e);updCartBar();toast(`Agregado: ${e.qty}x ${e.name}`,"success");}
+function updCartBar(){const c=S.cart.reduce((s,i)=>s+i.qty,0),t=S.cart.reduce((s,i)=>s+i.unitPrice*i.qty,0);el("ui-fcart").classList.toggle("hidden",!c);el("fc-cnt").textContent=c;el("fc-tot").textContent=`Q. ${t.toFixed(2)}`;}
+window.openCart=()=>{rndCart();mod("modal-cart",1);};
+window.swMode=m=>{S.mode=m;el("bmk").className=m==="kitchen"?"py-2 text-xs b":"py-2 text-xs bs bg-transparent";el("bmw").className=m==="waitress"?"py-2 text-xs b":"py-2 text-xs bs bg-transparent";el("pmk").classList.toggle("hidden",m!=="kitchen");el("pmw").classList.toggle("hidden",m!=="waitress");};
+function rndCart(){const t=S.cart.reduce((s,i)=>s+i.unitPrice*i.qty,0);el("ct-k").textContent=`Q. ${t.toFixed(2)}`;el("ct-w").textContent=`Total: Q. ${t.toFixed(2)}`;el("cart-box").innerHTML=S.cart.length?S.cart.map((c,i)=>`<div class="bg-stone-950 border border-stone-800 rounded-xl p-3 flex justify-between items-center gap-2"><div class="text-xs"><p class="font-bold text-white">${esc(c.name)}</p>${c.variant?`<p class="text-amber-400">${esc(c.variant)}</p>`:""}${c.side?`<p class="text-stone-400">${esc(c.side)}</p>`:""}${c.note?`<p class="text-orange-300 italic">"${esc(c.note)}"</p>`:""}<p class="font-bold mt-1">Q. ${(c.unitPrice*c.qty).toFixed(2)}</p></div><div class="flex items-center gap-2 bg-stone-900 rounded-lg px-2 py-1"><button type="button" onclick="cQty(${i},-1)" class="text-amber-400 font-bold w-6">-</button><span class="text-xs font-bold">${c.qty}</span><button type="button" onclick="cQty(${i},1)" class="text-amber-400 font-bold w-6">+</button></div></div>`).join(""):`<p class="text-center text-stone-400 text-sm py-6">Carrito vacío</p>`;}
+window.cQty=(i,d)=>{S.cart[i].qty+=d;if(S.cart[i].qty<=0)S.cart.splice(i,1);updCartBar();rndCart();if(!S.cart.length)mod("modal-cart",0);};
+window.clearCart=()=>{S.cart=[];updCartBar();mod("modal-cart",0);};
+
+window.sendOrder=function(){
+if(!S.cart.length)return;
+const k=String(S.mesa),gn=el("cart-note").value.trim(),by=S.w?"Mesera":"Cliente QR",ex=S.orders[k],isNew=!ex||ex.paid;
+const ord=!isNew?JSON.parse(JSON.stringify(ex)):{orderId:`CMD-M${k}-${Date.now().toString().slice(-5)}`,dateKey:dKey(),openedAt:tStr(),status:"recibido",paid:false,items:[],notes:[],updatedAt:tStr()};
+let bt=0,bs=[];S.cart.forEach(c=>{ord.items.push(Object.assign({},c,{uid:`I-${Date.now()}-${Math.floor(Math.random()*9999)}`,addedAt:tStr(),addedBy:by}));bt+=c.unitPrice*c.qty;bs.push(`${c.qty}x ${c.name}${c.variant?` (${c.variant})`:""}`);});
+if(gn)ord.notes.push(gn);ord.status="recibido";ord.paid=false;ord.updatedAt=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+saveOrd(S.mesa,ord);logEv({m:S.mesa,id:ord.orderId,a:isNew?"PEDIDO_NUEVO":"RONDA_AGREGADA",by,d:bs.join(", ")+(gn?` | Nota: ${gn}`:""),q:bt});
+S.cart=[];el("cart-note").value="";updCartBar();mod("modal-cart",0);updClientOrd();openLive();toast(`Pedido enviado Mesa #${S.mesa}`,"success");
+};
+
+function updClientOrd(){const o=S.orders[String(S.mesa)],on=o&&o.items&&o.items.length;el("btn-live").classList.toggle("hidden",!on);el("btn-live").classList.toggle("flex",!!on);el("ui-acard").classList.toggle("hidden",!on);if(!on)return;const L={recibido:"Pedido Recibido en Caja",cocina:"Preparándose en Cocina",entregado:"Entregado en tu Mesa"};el("bn-step").textContent=L[o.status]||"Orden Activa";el("bn-pay").textContent=o.paid?"PAGADO":"Pendiente de Pago";el("bn-pay").className=o.paid?"text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500 text-stone-950":"text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300";}
+window.openLive=()=>{const o=S.orders[String(S.mesa)];if(!o)return;el("lv-mesa").textContent=`Mesa #${S.mesa}`;el("lv-id").textContent=`Comanda: ${o.orderId||""}`;el("lv-pay").className=o.paid?"rounded-xl p-3 border-2 border-emerald-500 bg-emerald-500/15 text-center text-emerald-400 font-black":"rounded-xl p-3 border border-amber-500/40 bg-amber-500/10 text-center text-amber-300 text-xs font-bold";el("lv-pay").innerHTML=o.paid?"PAGADO ✓ — ¡Gracias por tu visita!":"Cuenta Abierta • Pendiente de Pago en Caja";const st=["recibido","cocina","entregado"],ai=st.indexOf(o.status);st.forEach((s,i)=>{el(`st-${s}`).className=`p-2 rounded-xl border text-xs font-extrabold ${i<=ai?"border-amber-500 bg-amber-500/20 text-amber-300":"border-stone-800 text-stone-500"}`;});let tot=0;el("lv-items").innerHTML=(o.items||[]).map(it=>{const sb=it.unitPrice*it.qty;tot+=sb;return `<div class="flex justify-between gap-2 border-b border-stone-800 pb-1.5 last:border-0"><div><p class="font-bold">${it.qty}x ${esc(it.name)} ${it.variant?`<span class="text-amber-400">(${esc(it.variant)})</span>`:""}</p>${it.side?`<p class="text-[11px] text-stone-400">${esc(it.side)}</p>`:""}${it.note?`<p class="text-[11px] text-orange-300 italic">"${esc(it.note)}"</p>`:""}</div><span class="font-bold">Q. ${sb.toFixed(2)}</span></div>`;}).join("");el("lv-tot").textContent=`Q. ${tot.toFixed(2)}`;mod("modal-live",1);};
+
+window.openTableModal=()=>{el("tl-lbl").textContent=`Mesa #${S.mesa}`;el("inp-wpin").value="";el("tl-pin").classList.toggle("hidden",!!S.w);el("tl-grid").classList.toggle("hidden",!S.w);if(S.w)rndTGrid();mod("modal-table",1);};
+window.unlockW=()=>{if(el("inp-wpin").value.trim()!==WAITRESS_PIN)return toast("PIN incorrecto","error");S.w=1;applyBrand();el("tl-pin").classList.add("hidden");el("tl-grid").classList.remove("hidden");rndTGrid();toast("Modo Mesera activo","success");};
+function rndTGrid(){const n=S.brand.tableCount||12;el("tg-btns").innerHTML=Array.from({length:n},(_,i)=>i+1).map(m=>`<button type="button" onclick="pickM(${m})" class="py-2.5 rounded-xl font-black text-sm ${m===S.mesa?"b":"bs"}">#${m}</button>`).join("");}
+window.pickM=m=>{if(!S.w)return;S.mesa=m;applyBrand();updClientOrd();mod("modal-table",0);toast(`Mesa #${m}`,"success");};
+window.relockT=()=>{S.w=0;applyBrand();mod("modal-table",0);toast(`Bloqueado en Mesa #${S.mesa}`,"success");};
+
+window.chkAdm=()=>{if(el("inp-apin").value.trim()!==S.brand.pin)return toast("PIN incorrecto","error");mod("modal-apin",0);S.adm=1;el("view-client").classList.add("hidden");el("ui-fcart").classList.add("hidden");el("view-admin").classList.remove("hidden");el("view-admin").classList.add("flex");setTab("tables");};
+window.outAdm=()=>{S.adm=0;el("view-admin").classList.add("hidden");el("view-admin").classList.remove("flex");el("view-client").classList.remove("hidden");updCartBar();refresh();};
+window.setTab=t=>{S.tab=t;["tables","audit","menu","promos","brand","qrs"].forEach(x=>{el(`at-${x}`).className=`whitespace-nowrap px-3 py-2 text-xs ${x===t?"b":"bs"}`;el(`as-${x}`).classList.toggle("hidden",x!==t);});if(t==="tables")rndAdmT();if(t==="audit"){if(!el("audit-date").value)el("audit-date").value=dKey();renderAudit();}if(t==="menu")renderAdmMenu();if(t==="promos")rndAdmP();if(t==="brand")ldBrandF();if(t==="qrs")rndQRs();};
+
+function rndAdmT(){
+const n=Math.max(S.brand.tableCount||12,...Object.keys(S.orders).map(Number).filter(x=>!isNaN(x)));let occ=0,pen=0,cok=0,rev=0;
+el("adm-tables").innerHTML=Array.from({length:n},(_,i)=>i+1).map(m=>{
+const o=S.orders[String(m)],hi=o&&Array.isArray(o.items)&&o.items.length;
+if(!hi)return `<div class="c opacity-60 flex flex-col justify-between min-h-[130px]"><div class="flex justify-between"><span class="font-display font-black text-stone-400">Mesa #${m}</span><span class="text-[10px] bs px-2 py-0.5">Libre</span></div><p class="text-xs text-stone-600 text-center my-auto">Sin pedidos</p></div>`;
+const tot=o.items.reduce((s,it)=>s+it.unitPrice*it.qty,0);if(!o.paid){occ++;rev+=tot;if(o.status==="recibido")pen++;if(o.status==="cocina")cok++;}
+const st=o.paid?`<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500 text-stone-950">PAGADO</span>`:`<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-stone-950">${o.status.toUpperCase()}</span>`;
+return `<div class="c ${o.paid?"border-emerald-500/40":"border-amber-500/50"} flex flex-col justify-between gap-2.5"><div><div class="flex justify-between items-start border-b border-stone-800 pb-2"><div><span class="font-display font-black text-lg">Mesa #${m}</span><p class="text-[10px] font-mono text-stone-500">${esc(o.orderId||"")}</p></div>${st}</div><div class="py-2 space-y-1.5 max-h-44 overflow-y-auto text-xs">${o.items.map((it,idx)=>`<div class="flex justify-between items-start gap-1 bg-stone-950 p-1.5 rounded-lg"><div><strong>${it.qty}x</strong> ${esc(it.name)} ${it.variant?`(${esc(it.variant)})`:""} ${it.note?`<em class="block text-orange-300">"${esc(it.note)}"</em>`:""} <span class="text-stone-400">Q.${(it.unitPrice*it.qty).toFixed(2)}</span></div>${!o.paid?`<button type="button" onclick="askCan(${m},${idx})" class="text-[10px] bg-red-950 text-red-300 px-1.5 py-0.5 rounded">Anular</button>`:""}</div>`).join("")}</div>${o.notes&&o.notes.length?`<div class="text-[11px] text-orange-200 bg-orange-950/30 p-1.5 rounded-lg">Notas: ${esc(o.notes.join(" | "))}</div>`:""}</div><div class="pt-2 border-t border-stone-800 space-y-1.5"><div class="flex justify-between font-bold text-sm"><span>Total:</span><span class="text-amber-400 font-black">Q. ${tot.toFixed(2)}</span></div>${!o.paid?`<div class="grid grid-cols-2 gap-1.5"><button type="button" onclick="setSt(${m},'cocina')" class="bs py-1.5 text-[11px] ${o.status==="cocina"?"bg-orange-500 text-stone-950":""}">En Cocina</button><button type="button" onclick="setSt(${m},'entregado')" class="bs py-1.5 text-[11px] ${o.status==="entregado"?"bg-sky-500 text-stone-950":""}">Entregado</button></div><div class="grid grid-cols-3 gap-1.5"><button type="button" onclick="askCan(${m},-1)" class="bg-red-950 text-red-200 font-bold rounded-xl py-2 text-[11px]">Cancelar</button><button type="button" onclick="markPaid(${m})" class="col-span-2 bg-emerald-500 text-stone-950 font-display font-extrabold rounded-xl py-2 text-xs">PAGADO</button></div>`:`<button type="button" onclick="clrMesa(${m})" class="w-full bs py-2 text-xs">Liberar Mesa</button>`}</div></div>`;
+}).join("");
+el("kpi-occ").textContent=`${occ}/${n}`;el("kpi-pen").textContent=pen;el("kpi-cok").textContent=cok;el("kpi-rev").textContent=`Q. ${rev.toFixed(2)}`;
+}
+window.setSt=(m,st)=>{const o=S.orders[String(m)];if(!o)return;o.status=st;saveOrd(m,o);logEv({m,id:o.orderId,a:st==="cocina"?"ESTADO_COCINA":"ESTADO_ENTREGADO",by:"Caja",d:`Estado: ${st}`});rndAdmT();updClientOrd();};
+window.markPaid=m=>{const o=S.orders[String(m)];if(!o||o.paid)return;const tot=o.items.reduce((s,i)=>s+i.unitPrice*i.qty,0);o.paid=true;o.status="entregado";o.paidAt=tStr();saveOrd(m,o);const sale={id:o.orderId,dateKey:o.dateKey||dKey(),paidAt:o.paidAt,tableNum:m,total:tot,items:o.items};S.sales.unshift(sale);sSet(SK.S,S.sales);cPost("salesHistory",sale);logEv({m,id:o.orderId,a:"PAGO_COBRADO",by:"Caja",d:`Cobro ${o.items.length} líneas`,q:tot});rndAdmT();updClientOrd();toast(`Mesa #${m} PAGADA`,"success");};
+window.clrMesa=m=>{const o=S.orders[String(m)];if(o)logEv({m,id:o.orderId,a:"MESA_LIBERADA",by:"Caja",d:"Mesa liberada"});saveOrd(m,null);rndAdmT();updClientOrd();};
+
+window.askCan=(m,idx)=>{const o=S.orders[String(m)];if(!o||o.paid)return;pendCan={m,idx};el("can-t").textContent=idx<0?`Cancelar Comanda Mesa #${m}`:`Anular Producto Mesa #${m}`;el("can-sum").textContent=idx<0?`Comanda ${o.orderId} (${o.items.length} ítems)`:`${o.items[idx].qty}x ${o.items[idx].name} (Q.${(o.items[idx].unitPrice*o.items[idx].qty).toFixed(2)})`;el("can-why").value="";mod("modal-cancel",1);};
+window.doCancel=()=>{const r=el("can-why").value.trim();if(r.length<5)return toast("Escribe el motivo (mín. 5 letras)","warning");const{m,idx}=pendCan,o=S.orders[String(m)];if(!o)return mod("modal-cancel",0);if(idx<0){const tot=o.items.reduce((s,i)=>s+i.unitPrice*i.qty,0);logEv({m,id:o.orderId,a:"CANCELACION_COMANDA",by:"Caja",d:o.items.map(i=>`${i.qty}x ${i.name}`).join(", "),q:tot,r});saveOrd(m,null);}else{const it=o.items[idx],am=it.unitPrice*it.qty;o.items.splice(idx,1);logEv({m,id:o.orderId,a:"CANCELACION_PRODUCTO",by:"Caja",d:`${it.qty}x ${it.name}`,q:am,r});saveOrd(m,o.items.length?o:null);}mod("modal-cancel",0);rndAdmT();updClientOrd();toast("Anulación registrada en bitácora","success");};
+
+function getAud(dk){const ev=S.audit.filter(e=>e.dateKey===dk),sa=S.sales.filter(s=>s.dateKey===dk),ca=ev.filter(e=>e.action.startsWith("CANCELACION")),op=Object.entries(S.orders).filter(([_,o])=>o&&!o.paid&&o.items&&o.items.length).map(([m,o])=>({m:Number(m),id:o.orderId,t:o.items.reduce((s,i)=>s+i.unitPrice*i.qty,0)}));return{ev,sa,ca,op,pSum:sa.reduce((s,x)=>s+Number(x.total||0),0),oSum:op.reduce((s,x)=>s+x.t,0),cSum:ca.reduce((s,x)=>s+Number(x.amount||0),0)};}
+window.renderAudit=()=>{const dk=el("audit-date").value||dKey(),d=getAud(dk);el("ak-paid").textContent=`Q. ${d.pSum.toFixed(2)}`;el("ak-open").textContent=`Q. ${d.oSum.toFixed(2)}`;el("ak-can").textContent=`Q. ${d.cSum.toFixed(2)}`;el("ak-ev").textContent=d.ev.length;el("au-cancels").innerHTML=d.ca.length?d.ca.map(c=>`<div class="bg-stone-950 p-2.5 rounded-xl text-xs border border-red-900/40"><div class="flex justify-between font-bold text-red-400"><span>Mesa #${c.tableNum} • Q.${Number(c.amount).toFixed(2)}</span><span>${c.timeStr}</span></div><p>${esc(c.details)}</p><p class="text-amber-300">Motivo: "${esc(c.reason)}"</p></div>`).join(""):`<p class="text-xs text-stone-500">Sin cancelaciones.</p>`;el("au-sales").innerHTML=d.sa.length?d.sa.map(s=>`<div class="bg-stone-950 p-2.5 rounded-xl text-xs border border-emerald-900/40"><div class="flex justify-between font-bold text-emerald-400"><span>Mesa #${s.tableNum} • ${esc(s.id)}</span><span>Q.${Number(s.total).toFixed(2)}</span></div><p class="text-stone-400">${s.paidAt} • ${(s.items||[]).map(i=>`${i.qty}x ${esc(i.name)}`).join(", ")}</p></div>`).join(""):`<p class="text-xs text-stone-500">Sin cobros.</p>`;el("au-time").innerHTML=d.ev.length?d.ev.map(e=>`<div class="bg-stone-950 p-2 rounded-xl text-xs flex justify-between gap-2"><div><span class="font-mono text-stone-400">${e.timeStr}</span> <strong class="text-amber-400">${e.action}</strong> M#${e.tableNum} (${esc(e.actor)}): ${esc(e.details)} ${e.reason?`<em class="text-red-300">[${esc(e.reason)}]</em>`:""}</div>${e.amount?`<span class="font-bold text-amber-400 shrink-0">Q.${Number(e.amount).toFixed(2)}</span>`:""}</div>`).join(""):`<p class="text-xs text-stone-500">Sin eventos.</p>`;};
+
+function ask2002(t,d,cb){cb2002=cb;el("k2-t").textContent=t;el("k2-d").textContent=d;el("inp-2002").value="";mod("modal-2002",1);}
+window.sub2002=()=>{if(el("inp-2002").value.trim()!==KEY_2002)return toast("Clave incorrecta","error");const f=cb2002;mod("modal-2002",0);if(f)f();};
+window.reqPdf=()=>{const dk=el("audit-date").value||dKey();ask2002("Descargar Corte Diario PDF",`Ingresa la clave maestra para generar el reporte del ${dk}.`,()=>genPdf(dk));};
+function genPdf(dk){
+if(!window.jspdf||!window.jspdf.jsPDF)return toast("Error cargando librería PDF","error");
+const d=getAud(dk),{jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"letter"}),pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight();let y=16;
+const sp=n=>{if(y+n>ph-15){doc.addPage();y=16;}};
+doc.setFillColor(20,18,16);doc.rect(0,0,pw,28,"F");doc.setTextColor(245,158,11);doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text(S.brand.name.toUpperCase(),14,12);doc.setTextColor(255,255,255);doc.setFontSize(9.5);doc.text(`CORTE DIARIO SIN QR | Fecha: ${dk} | Generado: ${tStr()}`,14,21);y=36;
+doc.setTextColor(20,20,20);doc.setFontSize(10);doc.text(`Cobrado (${d.sa.length}): Q. ${d.pSum.toFixed(2)}   |   Abiertas (${d.op.length}): Q. ${d.oSum.toFixed(2)}   |   Cancelado (${d.ca.length}): Q. ${d.cSum.toFixed(2)}`,14,y);y+=9;
+doc.setTextColor(18,105,62);doc.text("1. COMANDAS COBRADAS",14,y);y+=5;doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(30,30,30);
+(d.sa.length?d.sa:[{tableNum:0,id:"-",paidAt:"",total:0,items:[]}]).forEach(s=>{if(!d.sa.length){doc.text("Sin comandas cobradas.",14,y);y+=6;return;}const ln=doc.splitTextToSize(`Mesa #${s.tableNum} [${s.id} ${s.paidAt}] Q.${Number(s.total).toFixed(2)} | ${(s.items||[]).map(i=>`${i.qty}x ${i.name}`).join(", ")}`,pw-28);sp(ln.length*4.5);doc.text(ln,14,y);y+=ln.length*4.5+2;});y+=4;
+sp(12);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(185,28,28);doc.text("2. CANCELACIONES Y JUSTIFICACIONES",14,y);y+=5;doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(50,20,20);
+if(!d.ca.length){doc.text("Sin cancelaciones.",14,y);y+=6;}else d.ca.forEach(c=>{const ln=doc.splitTextToSize(`[${c.timeStr}] M#${c.tableNum} Q.${Number(c.amount).toFixed(2)} | ${c.details} | Motivo: "${c.reason}"`,pw-28);sp(ln.length*4.5);doc.text(ln,14,y);y+=ln.length*4.5+2;});y+=4;
+sp(12);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(30,30,30);doc.text("3. BITACORA DE MOVIMIENTOS",14,y);y+=5;doc.setFont("helvetica","normal");doc.setFontSize(8);
+d.ev.slice().reverse().forEach(e=>{const ln=doc.splitTextToSize(`[${e.timeStr}] ${e.action} M#${e.tableNum} (${e.actor}) ${e.details}`,pw-28);sp(ln.length*4);doc.text(ln,14,y);y+=ln.length*4+1.5;});
+logEv({m:0,id:"CORTE",a:"CORTE_PDF",by:"Gerencia",d:`Corte PDF ${dk}`,q:d.pSum});doc.save(`Corte_Tequila_Island_${dk}.pdf`);renderAudit();toast("Corte PDF descargado","success");
+}
+
+window.renderAdmMenu=()=>{const q=(el("adm-q").value||"").trim().toLowerCase(),fc=el("adm-fc").value,fl=S.menu.filter(i=>(fc==="Todos"||i.category===fc)&&(!q||i.name.toLowerCase().includes(q))),g={};fl.forEach(i=>(g[i.category]=g[i.category]||[]).push(i));el("adm-menu").innerHTML=Object.entries(g).map(([c,its])=>`<div class="space-y-2"><h3 class="text-xs font-black uppercase text-amber-400 border-b border-stone-800 pb-1">${esc(c)}</h3><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${its.map(it=>`<div class="c p-3 flex items-start gap-2.5 ${it.soldOut?"border-red-500/40":""}">${it.img?`<img src="${it.img}" class="w-11 h-11 rounded-lg object-cover shrink-0">`:""}<div class="flex-1 min-w-0"><p class="font-bold text-sm truncate">${esc(it.name)}</p><p class="text-xs text-amber-400">Q. ${Number(it.price).toFixed(2)}</p>${it.variants?`<div class="flex flex-wrap gap-1 mt-1">${it.variants.map((v,vi)=>`<button type="button" onclick="togVS('${it.id}',${vi})" class="text-[10px] px-1.5 py-0.5 rounded border ${v.soldOut?"bg-red-950 text-red-300 line-through border-red-800":"bg-stone-950 border-stone-700"}">${esc(v.name)}</button>`).join("")}</div>`:""}</div><div class="flex gap-1 shrink-0"><button type="button" onclick="togS('${it.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${it.soldOut?"bg-emerald-950 text-emerald-300":"bg-red-950 text-red-300"}">${it.soldOut?"Activar":"Agotar"}</button><button type="button" onclick="openDish('${it.id}')" class="bs px-2 py-1.5 text-xs">✎</button><button type="button" onclick="delDish('${it.id}')" class="bs px-2 py-1.5 text-xs text-red-400">✕</button></div></div>`).join("")}</div></div>`).join("");};
+window.togS=id=>{const d=S.menu.find(x=>x.id===id);if(d){d.soldOut=!d.soldOut;saveMenu();renderAdmMenu();renderMenu();}};
+window.togVS=(id,vi)=>{const d=S.menu.find(x=>x.id===id);if(d&&d.variants[vi]){d.variants[vi].soldOut=!d.variants[vi].soldOut;saveMenu();renderAdmMenu();renderMenu();}};
+function compImg(file,maxD,q,fmt,cb){const r=new FileReader();r.onload=e=>{const im=new Image();im.onload=()=>{const cv=document.createElement("canvas");let w=im.width,h=im.height;if(w>h){if(w>maxD){h=Math.round(h*(maxD/w));w=maxD;}}else{if(h>maxD){w=Math.round(w*(maxD/h));h=maxD;}}cv.width=w;cv.height=h;cv.getContext("2d").drawImage(im,0,0,w,h);cb(cv.toDataURL(fmt,q));};im.src=e.target.result;};r.readAsDataURL(file);}
+window.upDishPhoto=ev=>{const f=ev.target.files[0];if(f)compImg(f,480,.72,"image/jpeg",u=>{dishImg=u;el("ed-pbox").innerHTML=`<img src="${u}" class="w-full h-full object-cover">`;el("ed-pinfo").textContent=`Comprimida (~${Math.round(u.length*.75/1024)} KB)`;});ev.target.value="";};
+window.clrDishPhoto=()=>{dishImg="";el("ed-pbox").innerHTML="Sin foto";el("ed-pinfo").textContent="Foto comprimida automática.";};
+window.openDish=(id=null)=>{el("ed-vars").innerHTML="";el("ed-bulk").value="";if(id){const d=S.menu.find(x=>x.id===id);el("ed-t").textContent="Editar";el("ed-id").value=d.id;el("ed-name").value=d.name;el("ed-cat").value=d.category;el("ed-price").value=d.price;el("ed-desc").value=d.desc||"";el("ed-badge").value=d.badge||"";el("ed-sides").checked=!!d.hasSides;el("ed-sold").checked=!!d.soldOut;dishImg=d.img||"";el("ed-pbox").innerHTML=dishImg?`<img src="${dishImg}" class="w-full h-full object-cover">`:"Sin foto";if(d.variants)d.variants.forEach(v=>addVarRow(v.name,v.price,v.soldOut));}else{el("ed-t").textContent="Nuevo Platillo";el("ed-id").value="";el("ed-name").value="";el("ed-price").value="";el("ed-desc").value="";el("ed-badge").value="";el("ed-sides").checked=0;el("ed-sold").checked=0;clrDishPhoto();}mod("modal-dish",1);};
+window.addVarRow=(n="",p="",so=0)=>{const r=document.createElement("div");r.className="flex gap-1.5 vr";r.innerHTML=`<input type="text" value="${esc(n)}" placeholder="Sabor" class="i vn text-xs flex-1"><input type="number" step="0.5" value="${p!==""?p:(el("ed-price").value||"")}" placeholder="Q." class="i vp text-xs w-16"><label class="flex items-center gap-1 text-[10px] text-red-300"><input type="checkbox" ${so?"checked":""} class="vs">Agot</label><button type="button" onclick="this.parentElement.remove()" class="text-red-400 px-1">✕</button>`;el("ed-vars").appendChild(r);};
+window.addBulk=()=>{const v=el("ed-bulk").value.trim();if(v){v.split(",").map(s=>s.trim()).filter(Boolean).forEach(x=>addVarRow(x));el("ed-bulk").value="";}};
+window.saveDish=()=>{const id=el("ed-id").value,name=el("ed-name").value.trim(),price=parseFloat(el("ed-price").value);if(!name||isNaN(price))return toast("Nombre y precio requeridos","warning");const vars=[];document.querySelectorAll("#ed-vars .vr").forEach(r=>{const vn=r.querySelector(".vn").value.trim(),vp=parseFloat(r.querySelector(".vp").value);if(vn)vars.push({name:vn,price:isNaN(vp)?price:vp,soldOut:r.querySelector(".vs").checked});});const obj={id:id||`d_${Date.now()}`,name,category:el("ed-cat").value,price,desc:el("ed-desc").value.trim(),badge:el("ed-badge").value.trim()||null,hasSides:el("ed-sides").checked,soldOut:el("ed-sold").checked,img:dishImg,variants:vars.length?vars:null};if(id){const i=S.menu.findIndex(x=>x.id===id);if(i>-1)S.menu[i]=obj;}else S.menu.push(obj);if(saveMenu()){mod("modal-dish",0);renderAdmMenu();renderTabs();renderMenu();toast("Guardado","success");}};
+window.delDish=id=>{S.menu=S.menu.filter(x=>x.id!==id);saveMenu();renderAdmMenu();renderTabs();renderMenu();};
+
+function rndAdmP(){el("adm-promos").innerHTML=S.promos.length?S.promos.map(p=>`<div class="c space-y-2"><div class="flex justify-between"><span class="text-[10px] bg-amber-500 text-stone-950 font-black px-2 rounded-full">${esc(p.badge)}</span><span class="text-xs ${p.active?"text-emerald-400":"text-stone-500"}">${p.active?"Activa":"Pausada"}</span></div><h3 class="font-bold">${esc(p.title)}</h3><p class="text-xs text-stone-400">${esc(p.desc)}</p><div class="flex gap-2 pt-2"><button type="button" onclick="togP('${p.id}')" class="flex-1 bs py-1.5 text-xs">${p.active?"Pausar":"Activar"}</button><button type="button" onclick="delP('${p.id}')" class="bs px-3 text-red-400 text-xs">✕</button></div></div>`).join(""):`<p class="text-sm text-stone-400">Sin promociones.</p>`;}
+window.openPromo=()=>{el("pr-t").value="";el("pr-d").value="";el("pr-p").value="";mod("modal-promo",1);};
+window.savePromo=()=>{const t=el("pr-t").value.trim(),d=el("pr-d").value.trim(),p=parseFloat(el("pr-p").value);if(!t||!d)return;S.promos.push({id:`p_${Date.now()}`,title:t,desc:d,badge:el("pr-b").value.trim()||"PROMO",price:isNaN(p)?null:p,active:el("pr-a").checked});savePromos();mod("modal-promo",0);rndAdmP();renderPromos();};
+window.togP=id=>{const p=S.promos.find(x=>x.id===id);if(p){p.active=!p.active;savePromos();rndAdmP();renderPromos();}};
+window.delP=id=>{S.promos=S.promos.filter(x=>x.id!==id);savePromos();rndAdmP();renderPromos();};
+
+function ldBrandF(){
+el("cfg-fb").value=fbUrl();updCloudUI(S.fbOk);el("brand-prev").innerHTML=logoHtml();
+el("cfg-name").value=S.brand.name;el("cfg-tag").value=S.brand.tagline;el("cfg-mesas").value=S.brand.tableCount||12;el("cfg-pin").value=S.brand.pin||"1234";
+el("fx-ctrl").classList.toggle("hidden",!S.fxu);el("btn-fx-un").textContent=S.fxu?"🔓 Activo":"🔐 Desbloquear";
+if(S.fxu)rndFxUI();
+}
+window.saveFbUrl=()=>{S.fb=el("cfg-fb").value.trim().replace(/\/+$/,"");try{localStorage.setItem(SK.F,S.fb);}catch(e){}cConn();if(fbUrl())cPull();};
+window.pushCloud=()=>{if(!fbUrl())return toast("Agrega URL de Firebase","warning");cPut("menu",S.menu);cPut("promos",S.promos);cPut("brand",S.brand);toast("Subido a la nube","success");};
+window.upLogo=ev=>{const f=ev.target.files[0];if(f)compImg(f,300,.85,"image/jpeg",u=>{S.brand.logoDataUrl=u;el("brand-prev").innerHTML=logoHtml();});};
+window.resetLogo=()=>{S.brand.logoDataUrl="";el("brand-prev").innerHTML=logoHtml();};
+window.saveBrandCfg=()=>{S.brand.name=el("cfg-name").value.trim()||S.brand.name;S.brand.tagline=el("cfg-tag").value.trim()||S.brand.tagline;const m=parseInt(el("cfg-mesas").value,10);if(m>=1&&m<=200)S.brand.tableCount=m;const p=el("cfg-pin").value.trim();if(p.length>=4)S.brand.pin=p;saveBrand();applyBrand();toast("Marca guardada","success");};
+
+window.reqFx2002=()=>{if(!S.fxu)ask2002("Animaciones del Logo","Ingresa la clave maestra para editar:",()=>{S.fxu=1;ldBrandF();});};
+window.rndPrevFx=(burst=1)=>{el("fx-prev-logo").innerHTML=logoHtml();drawFxStage(el("fx-prev-stage"),0.72,burst);};
+function rndFxUI(){
+rndPrevFx(1);
+const L=S.brand.fx||[];if(S.selFx>=L.length)S.selFx=Math.max(0,L.length-1);
+el("fx-layers-list").innerHTML=L.length?L.map((f,i)=>`<button type="button" onclick="selFx(${i})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${i===S.selFx?"b":"bs"}">${f.kind==="img"?"🖼️ Img/GIF":(f.kind==="svg"?`✨ ${f.val}`:esc(f.val))} #${i+1}</button>`).join(""):`<p class="text-[11px] text-stone-500">Sin animaciones aún. Agrega una arriba.</p>`;
+const cur=L[S.selFx],box=el("fx-editor-box");
+if(!cur){box.classList.add("hidden");return;}
+box.classList.remove("hidden");
+el("fxe-val").value=cur.kind==="emoji"?cur.val:(cur.kind==="svg"?cur.val:"[Imagen/GIF]");
+el("fxe-val").disabled=cur.kind!=="emoji";
+el("fxe-anim").value=cur.anim||"none";el("fxe-trig").value=cur.trig||"always";
+el("fxe-size").value=cur.size||40;el("fxe-x").value=cur.x||0;el("fxe-y").value=cur.y||0;
+el("fxe-rot").value=cur.rot||0;el("fxe-spd").value=cur.spd||2.4;el("fxe-cnt").value=cur.cnt||1;el("fxe-op").value=cur.op??100;
+}
+window.selFx=i=>{S.selFx=i;rndFxUI();};
+window.addFx=(kind,val,o={})=>{if(!S.fxu)return;const L=S.brand.fx=S.brand.fx||[];L.push(Object.assign({id:`fx_${Date.now()}`,kind,val,anim:"float",size:42,x:0,y:-45,rot:0,spd:2.4,cnt:1,op:100,trig:"always"},o));S.selFx=L.length-1;saveBrand();runClientFx(1);rndFxUI();};
+window.updFx=(k,v)=>{const cur=(S.brand.fx||[])[S.selFx];if(!cur)return;cur[k]=v;saveBrand();runClientFx(1);rndPrevFx(1);if(k==="val")el("fx-layers-list").children[S.selFx].textContent=`${esc(v)} #${S.selFx+1}`;};
+window.delSelFx=()=>{const L=S.brand.fx||[];if(!L.length)return;L.splice(S.selFx,1);S.selFx=Math.max(0,S.selFx-1);saveBrand();runClientFx(0);rndFxUI();};
+function readFxImg(file,cb){
+if(file.type==="image/gif"||file.type==="image/svg+xml"){const r=new FileReader();r.onload=e=>{if(e.target.result.length>460000)return toast("El GIF/SVG es muy pesado (máx 320KB)","warning");cb(e.target.result);};r.readAsDataURL(file);}
+else compImg(file,220,.82,"image/png",cb);
+}
+window.upNewFxImg=ev=>{const f=ev.target.files[0];if(f)readFxImg(f,u=>addFx("img",u,{x:0,y:-48,size:48}));ev.target.value="";};
+window.upRepFxImg=ev=>{const f=ev.target.files[0],cur=(S.brand.fx||[])[S.selFx];if(f&&cur)readFxImg(f,u=>{cur.kind="img";cur.val=u;saveBrand();runClientFx(1);rndFxUI();});ev.target.value="";};
+
+window.chgMesas=d=>{const n=Math.max(1,Math.min(200,(S.brand.tableCount||12)+d));S.brand.tableCount=n;saveBrand();rndQRs();toast(`Total mesas: ${n}`,"success");};
+window.setMesasInp=()=>{const v=parseInt(el("qr-cnt").value,10);if(!v||v<1||v>200)return toast("Ingresa entre 1 y 200 mesas","warning");S.brand.tableCount=v;saveBrand();rndQRs();toast(`QRs actualizados: ${v} mesas`,"success");};
+window.rndQRs=keep=>{
+const n=S.brand.tableCount||12,lh=logoHtml();if(!keep)el("qr-cnt").value=n;
+const cb=el("qr-base")?el("qr-base").value.trim().split("?")[0].replace(/\/+$/,""):"",b=cb||window.location.href.split("?")[0];
+el("printable-qr-area").innerHTML=Array.from({length:n},(_,i)=>i+1).map(m=>{const u=`${b}?mesa=${m}`;return `<div class="c flex flex-col items-center text-center space-y-2 border-amber-500/30"><div class="w-14 h-14 rounded-full overflow-hidden">${lh}</div><p class="font-display font-black text-xs uppercase">${esc(S.brand.name)}</p><span class="b text-xs px-3 py-0.5 rounded-full">MESA #${m}</span><div id="qrb-${m}" class="bg-white p-2 rounded-xl"></div><p class="text-[10px] text-stone-400 font-mono break-all np">${esc(u)}</p><div class="flex gap-2 w-full np"><button type="button" onclick="cpU('${u.replace(/'/g,"\\'")}')" class="flex-1 bs py-1.5 text-xs">Copiar</button><button type="button" onclick="dlQ(${m})" class="flex-1 b py-1.5 text-xs">PNG</button></div></div>`;}).join("");
+for(let m=1;m<=n;m++){const t=el(`qrb-${m}`);if(t&&typeof QRCode!=="undefined")new QRCode(t,{text:`${b}?mesa=${m}`,width:148,height:148,colorDark:"#000",colorLight:"#fff",correctLevel:QRCode.CorrectLevel.M});}
+};
+window.dlQ=m=>{const bx=el(`qrb-${m}`),cv=bx.querySelector("canvas"),im=bx.querySelector("img"),u=cv?cv.toDataURL("image/png"):(im?im.src:null);if(!u)return;const a=document.createElement("a");a.href=u;a.download=`QR_Mesa_${m}.png`;a.click();};
+window.cpU=u=>{if(navigator.clipboard)navigator.clipboard.writeText(u);toast("Enlace copiado","success");};
+
+window.playChime=()=>{try{const A=window.AudioContext||window.webkitAudioContext,x=new A();[880,1174].forEach((f,i)=>{const o=x.createOscillator(),g=x.createGain();o.frequency.setValueAtTime(f,x.currentTime+i*.16);g.gain.setValueAtTime(.2,x.currentTime+i*.16);g.gain.exponentialRampToValueAtTime(.001,x.currentTime+i*.16+.4);o.connect(g);g.connect(x.destination);o.start(x.currentTime+i*.16);o.stop(x.currentTime+i*.16+.4);});}catch(e){}};
+function toast(m,t="success"){const bx=el("toast-box"),st={success:"border-emerald-500/60 text-emerald-300",warning:"border-amber-500/60 text-amber-300",error:"border-red-500/60 text-red-300"},d=document.createElement("div");d.className=`pointer-events-auto border ${st[t]||st.success} bg-stone-900 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold`;d.textContent=m;bx.appendChild(d);setTimeout(()=>d.remove(),2600);}
+function refresh(){applyBrand();renderTabs();renderPromos();renderMenu();updClientOrd();if(S.adm){if(S.tab==="tables")rndAdmT();if(S.tab==="audit")renderAudit();if(S.tab==="menu")renderAdmMenu();if(S.tab==="promos")rndAdmP();if(S.tab==="qrs")rndQRs(1);}}
+
+window.addEventListener("storage",e=>{if(Object.values(SK).includes(e.key)){const p=JSON.stringify(S.orders);load();if(S.adm&&p!==JSON.stringify(S.orders))playChime();refresh();}});
+document.addEventListener("DOMContentLoaded",()=>{
+load();const ps=new URLSearchParams(location.search),mp=parseInt(ps.get("mesa"),10);if(mp>=1&&mp<=500)S.mesa=mp;if(ps.get("admin")==="1"){mod("modal-apin",1);}
+refresh();runClientFx(1);cConn();
+});
+})();
+</script>
+</body>
+</html>
